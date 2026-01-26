@@ -41,3 +41,15 @@ func (db *Database) Get(id uuid.UUID) (Subscription, bool) {
 
 	return sub, exists
 }
+
+func (db *Database) GetAll() []Subscription {
+	subs := make([]Subscription, 0, len(db.subs))
+
+	db.mu.RLock()
+	for _, sub := range db.subs {
+		subs = append(subs, sub)
+	}
+	db.mu.RUnlock()
+
+	return subs
+}

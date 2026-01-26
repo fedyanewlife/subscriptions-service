@@ -78,3 +78,10 @@ func getSubscription(w http.ResponseWriter, r *http.Request) {
 	w.Header().Set("Content-Type", "application/json")
 	json.NewEncoder(w).Encode(sub)
 }
+
+func getAllSubscriptions(w http.ResponseWriter, r *http.Request) {
+	subs := db.GetAll()
+
+	w.Header().Set("Content-Type", "application/json")
+	json.NewEncoder(w).Encode(subs)
+}
