@@ -13,6 +13,7 @@ func main() {
 	r.HandleFunc("/subscriptions", createSubscription).Methods(http.MethodPost)
 	r.HandleFunc("/subscriptions/{id}", getSubscription).Methods(http.MethodGet)
 	r.HandleFunc("/subscriptions/", getAllSubscriptions).Methods(http.MethodGet)
+	r.HandleFunc("/subscriptions/{id}", delSubscription).Methods(http.MethodDelete)
 
 	http.ListenAndServe("localhost:8080", r)
 }

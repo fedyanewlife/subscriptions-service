@@ -53,3 +53,14 @@ func (db *Database) GetAll() []Subscription {
 
 	return subs
 }
+
+func (db *Database) Delete(id uuid.UUID) bool {
+	db.mu.Lock()
+	_, exists := db.subs[id]
+	if exists {
+		delete(db.subs, id)
+	}
+	db.mu.Unlock()
+
+	return exists
+}
