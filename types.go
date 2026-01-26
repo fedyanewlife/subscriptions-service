@@ -33,3 +33,11 @@ func (db *Database) Add(sub Subscription) {
 	db.subs[sub.ID] = sub
 	db.mu.Unlock()
 }
+
+func (db *Database) Get(id uuid.UUID) (Subscription, bool) {
+	db.mu.RLock()
+	sub, exists := db.subs[id]
+	db.mu.RUnlock()
+
+	return sub, exists
+}

@@ -1,10 +1,17 @@
 package main
 
-import "net/http"
+import (
+	"net/http"
+
+	"github.com/gorilla/mux"
+)
 
 var db *Database = NewDB()
 
 func main() {
-	http.HandleFunc("/subscriptions", createSubscription)
-	http.ListenAndServe("localhost:8080", nil)
+	r := mux.NewRouter()
+	r.HandleFunc("/subscriptions", createSubscription).Methods(http.MethodPost)
+	r.HandleFunc("/subscriptions/{id}", getSubscription).Methods(http.MethodGet)
+
+	http.ListenAndServe("localhost:8080", r)
 }
