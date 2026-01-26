@@ -64,3 +64,16 @@ func (db *Database) Delete(id uuid.UUID) bool {
 
 	return exists
 }
+
+func (db *Database) Update(id uuid.UUID, newSub Subscription) bool {
+	db.mu.Lock()
+	_, exists := db.subs[id]
+	if exists {
+		newSub.ID = id
+		newSub.CreatedAt = db.subs[id].CreatedAt
+		db.subs[id] = newSub
+	}
+	db.mu.Unlock()
+
+	return exists
+}

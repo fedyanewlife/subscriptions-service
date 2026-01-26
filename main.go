@@ -14,6 +14,7 @@ func main() {
 	r.HandleFunc("/subscriptions/{id}", getSubscription).Methods(http.MethodGet)
 	r.HandleFunc("/subscriptions/", getAllSubscriptions).Methods(http.MethodGet)
 	r.HandleFunc("/subscriptions/{id}", delSubscription).Methods(http.MethodDelete)
+	r.HandleFunc("/subscriptions/{id}", updateSubscription).Methods(http.MethodPut)
 
 	http.ListenAndServe("localhost:8080", r)
 }

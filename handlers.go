@@ -102,3 +102,63 @@ func delSubscription(w http.ResponseWriter, r *http.Request) {
 
 	w.WriteHeader(http.StatusNoContent)
 }
+
+func updateSubscription(w http.ResponseWriter, r *http.Request) {
+	vars := mux.Vars(r)
+	id, err := uuid.Parse(vars["id"])
+	if err != nil {
+		http.Error(w, "Invalid ID format", http.StatusBadRequest)
+		return
+	}
+
+	var req struct {
+		ServiceName string `json:"service_name"`
+		Price       int    `json:"price"`
+		UserID      string `json:"user_id"`
+		StartDate   string `json:"start_date"`
+		EndDate     string `json:"end_date,omitempty"`
+	}
+
+	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
+		http.Error(w, "Invalid JSON", http.StatusBadRequest)
+		return
+	}
+
+	userID, err := uuid.Parse(req.UserID)
+	switch {
+	case err != nil:
+		http.Error(w, "Invalid user_id format", http.StatusBadRequest)
+		return
+	case req.ServiceName == "":
+		http.Error(w, "service_name is required", http.StatusBadRequest)
+		return
+	case req.Price <= 0:
+		http.Error(w, "price must be positive", http.StatusBadRequest)
+		return
+	case req.StartDate == "":
+		http.Error(w, "start_date is required", http.StatusBadRequest)
+		return
+	}
+
+	newSub := Subscription{
+		ID:          id,
+		ServiceName: req.ServiceName,
+		Price:       req.Price,
+		UserID:      userID,
+		StartDate:   req.StartDate,
+		EndDate:     nil,
+	}
+	if req.EndDate != "" {
+		newSub.EndDate = &req.EndDate
+	}
+
+	updated := db.Update(id, newSub)
+	if !updated {
+		http.Error(w, "Subscription not found", http.StatusNotFound)
+		return
+	}
+
+	newSub, _ = db.Get(id)
+	w.Header().Set("Content-Type", "application/json")
+	json.NewEncoder(w).Encode(newSub)
+}
