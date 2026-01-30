@@ -1,7 +1,9 @@
 package main
 
 import (
+	"fmt"
 	"net/http"
+	"subscriptions-service/config"
 
 	"github.com/gorilla/mux"
 )
@@ -9,6 +11,11 @@ import (
 var db *Database = NewDB()
 
 func main() {
+	cfg, err := config.LoadConfig("config/config.yaml")
+	if err != nil {
+		panic(fmt.Sprintf("Failed to load config: %v", err))
+	}
+
 	r := mux.NewRouter()
 	r.HandleFunc("/subscriptions/summary", getSummary).Methods(http.MethodGet)
 	r.HandleFunc("/subscriptions/{id}", getSubscription).Methods(http.MethodGet)
@@ -17,5 +24,5 @@ func main() {
 	r.HandleFunc("/subscriptions", createSubscription).Methods(http.MethodPost)
 	r.HandleFunc("/subscriptions", getAllSubscriptions).Methods(http.MethodGet)
 
-	http.ListenAndServe("localhost:8080", r)
+	http.ListenAndServe(cfg.Server.Host+":"+cfg.Server.Port, r)
 }
