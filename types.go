@@ -1,6 +1,7 @@
 package main
 
 import (
+	"fmt"
 	"sync"
 	"time"
 
@@ -76,4 +77,54 @@ func (db *Database) Update(id uuid.UUID, newSub Subscription) bool {
 	db.mu.Unlock()
 
 	return exists
+}
+
+func (db *Database) GetSummary(userID *uuid.UUID, serviceName *string, startDate, endDate string) (int, error) {
+	start, err := parseMonthYear(startDate)
+	if err != nil {
+		return 0, fmt.Errorf("invalid start_date: %w", err)
+	}
+
+	end, err := parseMonthYear(endDate)
+	if err != nil {
+		return 0, fmt.Errorf("invalid end_date: %w", err)
+	}
+
+	if !isValidDateInterval(startDate, endDate) {
+		return 0, fmt.Errorf("start_date must be before end_date")
+	}
+
+	totalPrice := 0
+	db.mu.RLock()
+	defer db.mu.RUnlock()
+	for _, sub := range db.subs {
+		if userID != nil && sub.UserID != *userID {
+			continue
+		}
+
+		if serviceName != nil && sub.ServiceName != *serviceName {
+			continue
+		}
+
+		subStart, err := parseMonthYear(sub.StartDate)
+		if err != nil {
+			continue
+		}
+
+		var subEnd time.Time
+		if sub.EndDate != nil {
+			subEnd, err = parseMonthYear(*sub.EndDate)
+			if err != nil {
+				continue
+			}
+		} else {
+			subEnd = time.Date(9999, 12, 1, 0, 0, 0, 0, time.UTC)
+		}
+
+		if subEnd.After(start) && subStart.Before(end) {
+			totalPrice += sub.Price
+		}
+	}
+
+	return totalPrice, nil
 }

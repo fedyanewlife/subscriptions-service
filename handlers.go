@@ -171,7 +171,7 @@ func updateSubscription(w http.ResponseWriter, r *http.Request) {
 		}
 
 		if !isValidDateInterval(req.StartDate, req.EndDate) {
-			http.Error(w, "end_date must be after start_date", http.StatusBadRequest)
+			http.Error(w, "start_date must be before end_date", http.StatusBadRequest)
 			return
 		}
 
@@ -187,4 +187,61 @@ func updateSubscription(w http.ResponseWriter, r *http.Request) {
 	newSub, _ = db.Get(id)
 	w.Header().Set("Content-Type", "application/json")
 	json.NewEncoder(w).Encode(newSub)
+}
+
+func getSummary(w http.ResponseWriter, r *http.Request) {
+	query := r.URL.Query()
+	var (
+		val         string
+		userID      *uuid.UUID
+		serviceName *string
+	)
+
+	val = query.Get("user_id")
+	if val != "" {
+		parsedID, err := uuid.Parse(val)
+		if err != nil {
+			http.Error(w, "Invalid user_id format", http.StatusBadRequest)
+			return
+		}
+		userID = &parsedID
+	}
+
+	val = query.Get("service_name")
+	if val != "" {
+		serviceName = &val
+	}
+
+	startDate := query.Get("start_date")
+	endDate := query.Get("end_date")
+
+	if startDate == "" || endDate == "" {
+		http.Error(w, "dates are required", http.StatusBadRequest)
+		return
+	}
+
+	totalPrice, err := db.GetSummary(userID, serviceName, startDate, endDate)
+	if err != nil {
+		http.Error(w, err.Error(), http.StatusBadRequest)
+		return
+	}
+
+	filters := map[string]interface{}{
+		"start_date": startDate,
+		"end_date":   endDate,
+	}
+	if userID != nil {
+		filters["user_id"] = *userID
+	}
+	if serviceName != nil {
+		filters["service_name"] = *serviceName
+	}
+
+	response := map[string]interface{}{
+		"total_price": totalPrice,
+		"filters":     filters,
+	}
+
+	w.Header().Set("Content-Type", "application/json")
+	json.NewEncoder(w).Encode(response)
 }
