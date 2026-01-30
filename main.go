@@ -16,6 +16,12 @@ func main() {
 		panic(fmt.Sprintf("Failed to load config: %v", err))
 	}
 
+	pool, err := config.ConnectDB(&cfg.Database)
+	if err != nil {
+		panic(fmt.Sprintf("Failed to connect to database: %v", err))
+	}
+	defer pool.Close()
+
 	r := mux.NewRouter()
 	r.HandleFunc("/subscriptions/summary", getSummary).Methods(http.MethodGet)
 	r.HandleFunc("/subscriptions/{id}", getSubscription).Methods(http.MethodGet)
