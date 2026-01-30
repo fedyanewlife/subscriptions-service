@@ -37,6 +37,9 @@ func createSubscription(w http.ResponseWriter, r *http.Request) {
 	case req.StartDate == "":
 		http.Error(w, "start_date is required", http.StatusBadRequest)
 		return
+	case !isValidDate(req.StartDate):
+		http.Error(w, "start_date must be in MM-YYYY format", http.StatusBadRequest)
+		return
 	}
 
 	sub := Subscription{
@@ -49,6 +52,16 @@ func createSubscription(w http.ResponseWriter, r *http.Request) {
 		CreatedAt:   time.Now(),
 	}
 	if req.EndDate != "" {
+		if !isValidDate(req.EndDate) {
+			http.Error(w, "end_date must be in MM-YYYY format", http.StatusBadRequest)
+			return
+		}
+
+		if !isValidDateInterval(req.StartDate, req.EndDate) {
+			http.Error(w, "end_date must be after start_date", http.StatusBadRequest)
+			return
+		}
+
 		sub.EndDate = &req.EndDate
 	}
 
@@ -138,6 +151,9 @@ func updateSubscription(w http.ResponseWriter, r *http.Request) {
 	case req.StartDate == "":
 		http.Error(w, "start_date is required", http.StatusBadRequest)
 		return
+	case !isValidDate(req.StartDate):
+		http.Error(w, "start_date must be in MM-YYYY format", http.StatusBadRequest)
+		return
 	}
 
 	newSub := Subscription{
@@ -149,6 +165,16 @@ func updateSubscription(w http.ResponseWriter, r *http.Request) {
 		EndDate:     nil,
 	}
 	if req.EndDate != "" {
+		if !isValidDate(req.EndDate) {
+			http.Error(w, "end_date must be in MM-YYYY format", http.StatusBadRequest)
+			return
+		}
+
+		if !isValidDateInterval(req.StartDate, req.EndDate) {
+			http.Error(w, "end_date must be after start_date", http.StatusBadRequest)
+			return
+		}
+
 		newSub.EndDate = &req.EndDate
 	}
 
