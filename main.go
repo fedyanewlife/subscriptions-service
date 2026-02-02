@@ -7,14 +7,22 @@ import (
 	"net/http"
 	"subscriptions-service/config"
 	"subscriptions-service/database"
+	_ "subscriptions-service/docs"
 	"subscriptions-service/middleware"
 	"subscriptions-service/migrations"
+
+	httpSwagger "github.com/swaggo/http-swagger"
 
 	"github.com/gorilla/mux"
 )
 
 var db *database.Database
 
+// @title Subscriptions Service API
+// @version 1.0
+// @description REST API для управления подписками пользователей
+// @host localhost:8080
+// @BasePath /
 func main() {
 	cfg, err := config.LoadConfig("config/config.yaml")
 	if err != nil {
@@ -48,6 +56,7 @@ func main() {
 
 	r := mux.NewRouter()
 	r.Use(middleware.Logging)
+	r.PathPrefix("/swagger/").Handler(httpSwagger.WrapHandler)
 	r.HandleFunc("/subscriptions/summary", getSummary).Methods(http.MethodGet)
 	r.HandleFunc("/subscriptions/{id}", getSubscription).Methods(http.MethodGet)
 	r.HandleFunc("/subscriptions/{id}", delSubscription).Methods(http.MethodDelete)

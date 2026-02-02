@@ -12,6 +12,17 @@ import (
 	"github.com/gorilla/mux"
 )
 
+// CreateSubscription создаёт новую подписку
+// @Summary Создание подписки
+// @Description Создаёт новую запись о подписке пользователя
+// @Tags subscriptions
+// @Accept json
+// @Produce json
+// @Param input body object true "Данные подписки" { "service_name": "string", "price": 0, "user_id": "uuid", "start_date": "MM-YYYY", "end_date": "MM-YYYY" }
+// @Success 201 {object} database.Subscription
+// @Failure 400 {string} string "Неверные данные"
+// @Failure 500 {string} string "Внутренняя ошибка"
+// @Router /subscriptions [post]
 func createSubscription(w http.ResponseWriter, r *http.Request) {
 	var req struct {
 		ServiceName string `json:"service_name"`
@@ -90,6 +101,17 @@ func createSubscription(w http.ResponseWriter, r *http.Request) {
 	json.NewEncoder(w).Encode(sub)
 }
 
+// GetSubscription возвращает подписку по ID
+// @Summary Получение подписки
+// @Description Возвращает подписку по её идентификатору
+// @Tags subscriptions
+// @Produce json
+// @Param id path string true "ID подписки (UUID)"
+// @Success 200 {object} database.Subscription
+// @Failure 400 {string} string "Неверный формат ID"
+// @Failure 404 {string} string "Подписка не найдена"
+// @Failure 500 {string} string "Внутренняя ошибка"
+// @Router /subscriptions/{id} [get]
 func getSubscription(w http.ResponseWriter, r *http.Request) {
 	vars := mux.Vars(r)
 	idVar := vars["id"]
@@ -118,6 +140,14 @@ func getSubscription(w http.ResponseWriter, r *http.Request) {
 	json.NewEncoder(w).Encode(sub)
 }
 
+// GetAllSubscriptions возвращает список всех подписок
+// @Summary Список подписок
+// @Description Возвращает все подписки в системе
+// @Tags subscriptions
+// @Produce json
+// @Success 200 {array} database.Subscription
+// @Failure 500 {string} string "Внутренняя ошибка"
+// @Router /subscriptions [get]
 func getAllSubscriptions(w http.ResponseWriter, r *http.Request) {
 	subs, err := db.GetAll(r.Context())
 	if err != nil {
@@ -133,6 +163,19 @@ func getAllSubscriptions(w http.ResponseWriter, r *http.Request) {
 	json.NewEncoder(w).Encode(subs)
 }
 
+// UpdateSubscription обновляет подписку
+// @Summary Обновление подписки
+// @Description Обновляет существующую подписку
+// @Tags subscriptions
+// @Accept json
+// @Produce json
+// @Param id path string true "ID подписки (UUID)"
+// @Param input body object true "Обновлённые данные" example({"service_name": "Netflix Premium", "price": 500, "user_id": "a0eebc99-9c0b-4ef8-bb6d-6bb9bd380a11", "start_date": "02-2024"})
+// @Success 200 {object} database.Subscription
+// @Failure 400 {string} string "Неверные данные"
+// @Failure 404 {string} string "Подписка не найдена"
+// @Failure 500 {string} string "Внутренняя ошибка"
+// @Router /subscriptions/{id} [put]
 func updateSubscription(w http.ResponseWriter, r *http.Request) {
 	vars := mux.Vars(r)
 	id, err := uuid.Parse(vars["id"])
@@ -220,6 +263,16 @@ func updateSubscription(w http.ResponseWriter, r *http.Request) {
 	json.NewEncoder(w).Encode(updatedSub)
 }
 
+// DeleteSubscription удаляет подписку
+// @Summary Удаление подписки
+// @Description Удаляет подписку по её идентификатору
+// @Tags subscriptions
+// @Param id path string true "ID подписки (UUID)"
+// @Success 204 "Успешное удаление"
+// @Failure 400 {string} string "Неверный формат ID"
+// @Failure 404 {string} string "Подписка не найдена"
+// @Failure 500 {string} string "Внутренняя ошибка"
+// @Router /subscriptions/{id} [delete]
 func delSubscription(w http.ResponseWriter, r *http.Request) {
 	vars := mux.Vars(r)
 	id, err := uuid.Parse(vars["id"])
@@ -243,6 +296,19 @@ func delSubscription(w http.ResponseWriter, r *http.Request) {
 	w.WriteHeader(http.StatusNoContent)
 }
 
+// GetSummary возвращает суммарную стоимость подписок
+// @Summary Суммарная стоимость
+// @Description Возвращает сумму стоимостей подписок за указанный период с фильтрацией
+// @Tags analytics
+// @Produce json
+// @Param user_id query string false "ID пользователя (UUID)"
+// @Param service_name query string false "Название сервиса"
+// @Param start_date query string true "Начало периода (MM-YYYY)"
+// @Param end_date query string true "Конец периода (MM-YYYY)"
+// @Success 200 {object} object{total_price=int,filters=object}
+// @Failure 400 {string} string "Неверные параметры"
+// @Failure 500 {string} string "Внутренняя ошибка"
+// @Router /subscriptions/summary [get]
 func getSummary(w http.ResponseWriter, r *http.Request) {
 	query := r.URL.Query()
 	var (
