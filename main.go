@@ -6,17 +6,16 @@ import (
 	"log/slog"
 	"net/http"
 	"subscriptions-service/config"
-	"subscriptions-service/database"
 	_ "subscriptions-service/docs"
-	"subscriptions-service/middleware"
+	"subscriptions-service/internal/middleware"
+	"subscriptions-service/internal/server/database"
+	"subscriptions-service/internal/server/handlers"
 	"subscriptions-service/migrations"
 
 	httpSwagger "github.com/swaggo/http-swagger"
 
 	"github.com/gorilla/mux"
 )
-
-var db *database.Database
 
 // @title Subscriptions Service API
 // @version 1.0
@@ -41,7 +40,7 @@ func main() {
 	}
 	defer pool.Close()
 
-	db = database.NewDatabase(pool)
+	db := database.NewDatabase(pool)
 
 	ctx := context.Background()
 	conn, err := pool.Acquire(ctx)
@@ -54,15 +53,16 @@ func main() {
 		panic(fmt.Sprintf("Failed to run migrations: %v", err))
 	}
 
+	handler := handlers.NewHandler(db)
 	r := mux.NewRouter()
 	r.Use(middleware.Logging)
 	r.PathPrefix("/swagger/").Handler(httpSwagger.WrapHandler)
-	r.HandleFunc("/subscriptions/summary", getSummary).Methods(http.MethodGet)
-	r.HandleFunc("/subscriptions/{id}", getSubscription).Methods(http.MethodGet)
-	r.HandleFunc("/subscriptions/{id}", delSubscription).Methods(http.MethodDelete)
-	r.HandleFunc("/subscriptions/{id}", updateSubscription).Methods(http.MethodPut)
-	r.HandleFunc("/subscriptions", createSubscription).Methods(http.MethodPost)
-	r.HandleFunc("/subscriptions", getAllSubscriptions).Methods(http.MethodGet)
+	r.HandleFunc("/subscriptions/summary", handler.GetSummary).Methods(http.MethodGet)
+	r.HandleFunc("/subscriptions/{id}", handler.GetSubscription).Methods(http.MethodGet)
+	r.HandleFunc("/subscriptions/{id}", handler.DelSubscription).Methods(http.MethodDelete)
+	r.HandleFunc("/subscriptions/{id}", handler.UpdateSubscription).Methods(http.MethodPut)
+	r.HandleFunc("/subscriptions", handler.CreateSubscription).Methods(http.MethodPost)
+	r.HandleFunc("/subscriptions", handler.GetAllSubscriptions).Methods(http.MethodGet)
 
 	http.ListenAndServe(cfg.Server.Host+":"+cfg.Server.Port, r)
 }

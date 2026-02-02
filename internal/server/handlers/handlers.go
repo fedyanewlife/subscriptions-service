@@ -1,11 +1,11 @@
-package main
+package handlers
 
 import (
 	"encoding/json"
 	"log/slog"
 	"net/http"
-	"subscriptions-service/database"
-	"subscriptions-service/utils"
+	"subscriptions-service/internal/server/database"
+	"subscriptions-service/internal/server/utils"
 	"time"
 
 	"github.com/google/uuid"
@@ -23,7 +23,7 @@ import (
 // @Failure 400 {string} string "Неверные данные"
 // @Failure 500 {string} string "Внутренняя ошибка"
 // @Router /subscriptions [post]
-func createSubscription(w http.ResponseWriter, r *http.Request) {
+func (h *Handler) CreateSubscription(w http.ResponseWriter, r *http.Request) {
 	var req struct {
 		ServiceName string `json:"service_name"`
 		Price       int    `json:"price"`
@@ -79,7 +79,7 @@ func createSubscription(w http.ResponseWriter, r *http.Request) {
 		sub.EndDate = &req.EndDate
 	}
 
-	if err := db.Add(r.Context(), sub); err != nil {
+	if err := h.db.Add(r.Context(), sub); err != nil {
 		slog.Error("Failed to create subscription",
 			"error", err,
 			"service", req.ServiceName,
@@ -112,7 +112,7 @@ func createSubscription(w http.ResponseWriter, r *http.Request) {
 // @Failure 404 {string} string "Подписка не найдена"
 // @Failure 500 {string} string "Внутренняя ошибка"
 // @Router /subscriptions/{id} [get]
-func getSubscription(w http.ResponseWriter, r *http.Request) {
+func (h *Handler) GetSubscription(w http.ResponseWriter, r *http.Request) {
 	vars := mux.Vars(r)
 	idVar := vars["id"]
 
@@ -122,7 +122,7 @@ func getSubscription(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	sub, err := db.Get(r.Context(), id)
+	sub, err := h.db.Get(r.Context(), id)
 	if err != nil {
 		if err == database.ErrNotFound {
 			http.Error(w, "Subscription not found", http.StatusNotFound)
@@ -148,8 +148,8 @@ func getSubscription(w http.ResponseWriter, r *http.Request) {
 // @Success 200 {array} database.Subscription
 // @Failure 500 {string} string "Внутренняя ошибка"
 // @Router /subscriptions [get]
-func getAllSubscriptions(w http.ResponseWriter, r *http.Request) {
-	subs, err := db.GetAll(r.Context())
+func (h *Handler) GetAllSubscriptions(w http.ResponseWriter, r *http.Request) {
+	subs, err := h.db.GetAll(r.Context())
 	if err != nil {
 		slog.Error("Database error", "error", err)
 		http.Error(w, "Internal server error", http.StatusInternalServerError)
@@ -176,7 +176,7 @@ func getAllSubscriptions(w http.ResponseWriter, r *http.Request) {
 // @Failure 404 {string} string "Подписка не найдена"
 // @Failure 500 {string} string "Внутренняя ошибка"
 // @Router /subscriptions/{id} [put]
-func updateSubscription(w http.ResponseWriter, r *http.Request) {
+func (h *Handler) UpdateSubscription(w http.ResponseWriter, r *http.Request) {
 	vars := mux.Vars(r)
 	id, err := uuid.Parse(vars["id"])
 	if err != nil {
@@ -238,7 +238,7 @@ func updateSubscription(w http.ResponseWriter, r *http.Request) {
 		updatedSub.EndDate = &req.EndDate
 	}
 
-	err = db.Update(r.Context(), id, updatedSub)
+	err = h.db.Update(r.Context(), id, updatedSub)
 	if err != nil {
 		if err == database.ErrNotFound {
 			http.Error(w, "Subscription not found", http.StatusNotFound)
@@ -249,7 +249,7 @@ func updateSubscription(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	updatedSub, err = db.Get(r.Context(), id)
+	updatedSub, err = h.db.Get(r.Context(), id)
 	if err != nil {
 		slog.Error("Database error", "error", err, "id", id)
 		http.Error(w, "Internal server error", http.StatusInternalServerError)
@@ -273,7 +273,7 @@ func updateSubscription(w http.ResponseWriter, r *http.Request) {
 // @Failure 404 {string} string "Подписка не найдена"
 // @Failure 500 {string} string "Внутренняя ошибка"
 // @Router /subscriptions/{id} [delete]
-func delSubscription(w http.ResponseWriter, r *http.Request) {
+func (h *Handler) DelSubscription(w http.ResponseWriter, r *http.Request) {
 	vars := mux.Vars(r)
 	id, err := uuid.Parse(vars["id"])
 	if err != nil {
@@ -281,7 +281,7 @@ func delSubscription(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	err = db.Delete(r.Context(), id)
+	err = h.db.Delete(r.Context(), id)
 	if err != nil {
 		if err == database.ErrNotFound {
 			http.Error(w, "Subscription not found", http.StatusNotFound)
@@ -309,7 +309,7 @@ func delSubscription(w http.ResponseWriter, r *http.Request) {
 // @Failure 400 {string} string "Неверные параметры"
 // @Failure 500 {string} string "Внутренняя ошибка"
 // @Router /subscriptions/summary [get]
-func getSummary(w http.ResponseWriter, r *http.Request) {
+func (h *Handler) GetSummary(w http.ResponseWriter, r *http.Request) {
 	query := r.URL.Query()
 	var (
 		val         string
@@ -340,7 +340,7 @@ func getSummary(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	totalPrice, err := db.GetSummary(r.Context(), userID, serviceName, startMonthYear, endMonthYear)
+	totalPrice, err := h.db.GetSummary(r.Context(), userID, serviceName, startMonthYear, endMonthYear)
 	if err != nil {
 		http.Error(w, err.Error(), http.StatusBadRequest)
 		return

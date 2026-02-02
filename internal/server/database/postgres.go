@@ -3,7 +3,7 @@ package database
 import (
 	"context"
 	"fmt"
-	"subscriptions-service/utils"
+	"subscriptions-service/internal/server/utils"
 	"time"
 
 	"github.com/google/uuid"
