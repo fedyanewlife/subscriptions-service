@@ -1,9 +1,11 @@
 package main
 
 import (
+	"context"
 	"fmt"
 	"net/http"
 	"subscriptions-service/config"
+	"subscriptions-service/migrations"
 
 	"github.com/gorilla/mux"
 )
@@ -21,6 +23,17 @@ func main() {
 		panic(fmt.Sprintf("Failed to connect to database: %v", err))
 	}
 	defer pool.Close()
+
+	ctx := context.Background()
+	conn, err := pool.Acquire(ctx)
+	if err != nil {
+		panic(fmt.Sprintf("Failed to acquire connection: %v", err))
+	}
+	defer conn.Release()
+
+	if err := migrations.RunMigrations(ctx, conn.Conn()); err != nil {
+		panic(fmt.Sprintf("Failed to run migrations: %v", err))
+	}
 
 	r := mux.NewRouter()
 	r.HandleFunc("/subscriptions/summary", getSummary).Methods(http.MethodGet)
