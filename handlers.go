@@ -2,6 +2,7 @@ package main
 
 import (
 	"encoding/json"
+	"log/slog"
 	"net/http"
 	"subscriptions-service/database"
 	"subscriptions-service/utils"
@@ -68,9 +69,21 @@ func createSubscription(w http.ResponseWriter, r *http.Request) {
 	}
 
 	if err := db.Add(r.Context(), sub); err != nil {
+		slog.Error("Failed to create subscription",
+			"error", err,
+			"service", req.ServiceName,
+			"user_id", req.UserID,
+		)
 		http.Error(w, "Failed to create subscription", http.StatusInternalServerError)
 		return
 	}
+
+	slog.Info("Subscription created",
+		"id", sub.ID,
+		"service", sub.ServiceName,
+		"price", sub.Price,
+		"user_id", sub.UserID,
+	)
 
 	w.Header().Set("Content-Type", "application/json")
 	w.WriteHeader(http.StatusCreated)
@@ -92,11 +105,15 @@ func getSubscription(w http.ResponseWriter, r *http.Request) {
 		if err == database.ErrNotFound {
 			http.Error(w, "Subscription not found", http.StatusNotFound)
 		} else {
+			slog.Error("Database error", "error", err, "id", id)
 			http.Error(w, "Internal error", http.StatusInternalServerError)
 		}
 		return
 	}
 
+	slog.Info("Subscription got",
+		"id", sub.ID,
+	)
 	w.Header().Set("Content-Type", "application/json")
 	json.NewEncoder(w).Encode(sub)
 }
@@ -104,10 +121,14 @@ func getSubscription(w http.ResponseWriter, r *http.Request) {
 func getAllSubscriptions(w http.ResponseWriter, r *http.Request) {
 	subs, err := db.GetAll(r.Context())
 	if err != nil {
+		slog.Error("Database error", "error", err)
 		http.Error(w, "Internal server error", http.StatusInternalServerError)
 		return
 	}
 
+	slog.Info("Subscriptions got",
+		"number", len(subs),
+	)
 	w.Header().Set("Content-Type", "application/json")
 	json.NewEncoder(w).Encode(subs)
 }
@@ -179,6 +200,7 @@ func updateSubscription(w http.ResponseWriter, r *http.Request) {
 		if err == database.ErrNotFound {
 			http.Error(w, "Subscription not found", http.StatusNotFound)
 		} else {
+			slog.Error("Database error", "error", err, "id", id)
 			http.Error(w, "Internal server error", http.StatusInternalServerError)
 		}
 		return
@@ -186,9 +208,14 @@ func updateSubscription(w http.ResponseWriter, r *http.Request) {
 
 	updatedSub, err = db.Get(r.Context(), id)
 	if err != nil {
+		slog.Error("Database error", "error", err, "id", id)
 		http.Error(w, "Internal server error", http.StatusInternalServerError)
 		return
 	}
+
+	slog.Info("Subscription updated",
+		"id", id,
+	)
 	w.Header().Set("Content-Type", "application/json")
 	json.NewEncoder(w).Encode(updatedSub)
 }
@@ -206,11 +233,13 @@ func delSubscription(w http.ResponseWriter, r *http.Request) {
 		if err == database.ErrNotFound {
 			http.Error(w, "Subscription not found", http.StatusNotFound)
 		} else {
+			slog.Error("Database error", "error", err, "id", id)
 			http.Error(w, "Internal server error", http.StatusInternalServerError)
 		}
 		return
 	}
 
+	slog.Info("Subscription deleted", "id", id)
 	w.WriteHeader(http.StatusNoContent)
 }
 
@@ -267,6 +296,10 @@ func getSummary(w http.ResponseWriter, r *http.Request) {
 		"filters":     filters,
 	}
 
+	slog.Info("Summary calculated",
+		"total_price", totalPrice,
+		"filters", filters,
+	)
 	w.Header().Set("Content-Type", "application/json")
 	json.NewEncoder(w).Encode(response)
 }

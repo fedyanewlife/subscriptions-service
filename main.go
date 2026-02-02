@@ -3,9 +3,11 @@ package main
 import (
 	"context"
 	"fmt"
+	"log/slog"
 	"net/http"
 	"subscriptions-service/config"
 	"subscriptions-service/database"
+	"subscriptions-service/middleware"
 	"subscriptions-service/migrations"
 
 	"github.com/gorilla/mux"
@@ -18,6 +20,12 @@ func main() {
 	if err != nil {
 		panic(fmt.Sprintf("Failed to load config: %v", err))
 	}
+
+	config.SetupLogger(cfg.Logging.Level)
+	slog.Info("Starting subscriptions service",
+		"host", cfg.Server.Host,
+		"port", cfg.Server.Port,
+	)
 
 	pool, err := config.ConnectDB(&cfg.Database)
 	if err != nil {
@@ -39,6 +47,7 @@ func main() {
 	}
 
 	r := mux.NewRouter()
+	r.Use(middleware.Logging)
 	r.HandleFunc("/subscriptions/summary", getSummary).Methods(http.MethodGet)
 	r.HandleFunc("/subscriptions/{id}", getSubscription).Methods(http.MethodGet)
 	r.HandleFunc("/subscriptions/{id}", delSubscription).Methods(http.MethodDelete)

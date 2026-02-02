@@ -3,6 +3,7 @@ package config
 import (
 	"context"
 	"fmt"
+	"log/slog"
 	"os"
 	"time"
 
@@ -12,12 +13,17 @@ import (
 
 type Config struct {
 	Server   ServerConfig   `yaml:"server"`
+	Logging  LoggingConfig  `yaml:"logging"`
 	Database DatabaseConfig `yaml:"database"`
 }
 
 type ServerConfig struct {
 	Host string `yaml:"host"`
 	Port string `yaml:"port"`
+}
+
+type LoggingConfig struct {
+	Level string `yaml:"level"`
 }
 
 type DatabaseConfig struct {
@@ -41,6 +47,25 @@ func LoadConfig(path string) (*Config, error) {
 	}
 
 	return &config, nil
+}
+
+func SetupLogger(level string) {
+	var slogLevel slog.Level
+	switch level {
+	case "debug":
+		slogLevel = slog.LevelDebug
+	case "warn":
+		slogLevel = slog.LevelWarn
+	case "error":
+		slogLevel = slog.LevelError
+	default:
+		slogLevel = slog.LevelInfo
+	}
+
+	handler := slog.NewTextHandler(os.Stdout, &slog.HandlerOptions{
+		Level: slogLevel,
+	})
+	slog.SetDefault(slog.New(handler))
 }
 
 func ConnectDB(cfg *DatabaseConfig) (*pgxpool.Pool, error) {
@@ -73,5 +98,6 @@ func ConnectDB(cfg *DatabaseConfig) (*pgxpool.Pool, error) {
 		return nil, fmt.Errorf("ping database: %w", err)
 	}
 
+	slog.Info("Database connection established")
 	return pool, nil
 }
