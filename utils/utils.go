@@ -1,4 +1,4 @@
-package main
+package utils
 
 import (
 	"fmt"
@@ -7,7 +7,7 @@ import (
 	"time"
 )
 
-func parseMonthYear(monthYear string) (time.Time, error) {
+func ParseMonthYear(monthYear string) (time.Time, error) {
 	parts := strings.Split(monthYear, "-")
 	if len(parts) != 2 {
 		return time.Time{}, fmt.Errorf("invalid date format")
@@ -31,14 +31,14 @@ func parseMonthYear(monthYear string) (time.Time, error) {
 	return time.Date(year, time.Month(month), 1, 0, 0, 0, 0, time.UTC), nil
 }
 
-func isValidDate(monthYear string) bool {
-	_, err := parseMonthYear(monthYear)
+func IsValidDate(monthYear string) bool {
+	_, err := ParseMonthYear(monthYear)
 	return err == nil
 }
 
-func isValidDateInterval(startMonthYear, endMonthYear string) bool {
-	start, _ := parseMonthYear(startMonthYear)
-	end, _ := parseMonthYear(endMonthYear)
+func IsValidDateInterval(startMonthYear, endMonthYear string) bool {
+	start, _ := ParseMonthYear(startMonthYear)
+	end, _ := ParseMonthYear(endMonthYear)
 
 	return !end.Before(start)
 }

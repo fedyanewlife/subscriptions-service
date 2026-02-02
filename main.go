@@ -5,12 +5,13 @@ import (
 	"fmt"
 	"net/http"
 	"subscriptions-service/config"
+	"subscriptions-service/database"
 	"subscriptions-service/migrations"
 
 	"github.com/gorilla/mux"
 )
 
-var db *Database = NewDB()
+var db *database.Database
 
 func main() {
 	cfg, err := config.LoadConfig("config/config.yaml")
@@ -23,6 +24,8 @@ func main() {
 		panic(fmt.Sprintf("Failed to connect to database: %v", err))
 	}
 	defer pool.Close()
+
+	db = database.NewDatabase(pool)
 
 	ctx := context.Background()
 	conn, err := pool.Acquire(ctx)

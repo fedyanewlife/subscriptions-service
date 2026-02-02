@@ -3,6 +3,8 @@ package main
 import (
 	"encoding/json"
 	"net/http"
+	"subscriptions-service/database"
+	"subscriptions-service/utils"
 	"time"
 
 	"github.com/google/uuid"
@@ -37,12 +39,12 @@ func createSubscription(w http.ResponseWriter, r *http.Request) {
 	case req.StartDate == "":
 		http.Error(w, "start_date is required", http.StatusBadRequest)
 		return
-	case !isValidDate(req.StartDate):
+	case !utils.IsValidDate(req.StartDate):
 		http.Error(w, "start_date must be in MM-YYYY format", http.StatusBadRequest)
 		return
 	}
 
-	sub := Subscription{
+	sub := database.Subscription{
 		ID:          uuid.New(),
 		ServiceName: req.ServiceName,
 		Price:       req.Price,
@@ -52,12 +54,12 @@ func createSubscription(w http.ResponseWriter, r *http.Request) {
 		CreatedAt:   time.Now(),
 	}
 	if req.EndDate != "" {
-		if !isValidDate(req.EndDate) {
+		if !utils.IsValidDate(req.EndDate) {
 			http.Error(w, "end_date must be in MM-YYYY format", http.StatusBadRequest)
 			return
 		}
 
-		if !isValidDateInterval(req.StartDate, req.EndDate) {
+		if !utils.IsValidDateInterval(req.StartDate, req.EndDate) {
 			http.Error(w, "end_date must be after start_date", http.StatusBadRequest)
 			return
 		}
@@ -65,7 +67,10 @@ func createSubscription(w http.ResponseWriter, r *http.Request) {
 		sub.EndDate = &req.EndDate
 	}
 
-	db.Add(sub)
+	if err := db.Add(r.Context(), sub); err != nil {
+		http.Error(w, "Failed to create subscription", http.StatusInternalServerError)
+		return
+	}
 
 	w.Header().Set("Content-Type", "application/json")
 	w.WriteHeader(http.StatusCreated)
@@ -82,9 +87,13 @@ func getSubscription(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	sub, exists := db.Get(id)
-	if !exists {
-		http.Error(w, "Subscription not found", http.StatusNotFound)
+	sub, err := db.Get(r.Context(), id)
+	if err != nil {
+		if err == database.ErrNotFound {
+			http.Error(w, "Subscription not found", http.StatusNotFound)
+		} else {
+			http.Error(w, "Internal error", http.StatusInternalServerError)
+		}
 		return
 	}
 
@@ -93,27 +102,14 @@ func getSubscription(w http.ResponseWriter, r *http.Request) {
 }
 
 func getAllSubscriptions(w http.ResponseWriter, r *http.Request) {
-	subs := db.GetAll()
+	subs, err := db.GetAll(r.Context())
+	if err != nil {
+		http.Error(w, "Internal server error", http.StatusInternalServerError)
+		return
+	}
 
 	w.Header().Set("Content-Type", "application/json")
 	json.NewEncoder(w).Encode(subs)
-}
-
-func delSubscription(w http.ResponseWriter, r *http.Request) {
-	vars := mux.Vars(r)
-	id, err := uuid.Parse(vars["id"])
-	if err != nil {
-		http.Error(w, "Invalid ID format", http.StatusBadRequest)
-		return
-	}
-
-	deleted := db.Delete(id)
-	if !deleted {
-		http.Error(w, "Subscription not found", http.StatusNotFound)
-		return
-	}
-
-	w.WriteHeader(http.StatusNoContent)
 }
 
 func updateSubscription(w http.ResponseWriter, r *http.Request) {
@@ -151,12 +147,12 @@ func updateSubscription(w http.ResponseWriter, r *http.Request) {
 	case req.StartDate == "":
 		http.Error(w, "start_date is required", http.StatusBadRequest)
 		return
-	case !isValidDate(req.StartDate):
+	case !utils.IsValidDate(req.StartDate):
 		http.Error(w, "start_date must be in MM-YYYY format", http.StatusBadRequest)
 		return
 	}
 
-	newSub := Subscription{
+	updatedSub := database.Subscription{
 		ID:          id,
 		ServiceName: req.ServiceName,
 		Price:       req.Price,
@@ -165,28 +161,57 @@ func updateSubscription(w http.ResponseWriter, r *http.Request) {
 		EndDate:     nil,
 	}
 	if req.EndDate != "" {
-		if !isValidDate(req.EndDate) {
+		if !utils.IsValidDate(req.EndDate) {
 			http.Error(w, "end_date must be in MM-YYYY format", http.StatusBadRequest)
 			return
 		}
 
-		if !isValidDateInterval(req.StartDate, req.EndDate) {
+		if !utils.IsValidDateInterval(req.StartDate, req.EndDate) {
 			http.Error(w, "start_date must be before end_date", http.StatusBadRequest)
 			return
 		}
 
-		newSub.EndDate = &req.EndDate
+		updatedSub.EndDate = &req.EndDate
 	}
 
-	updated := db.Update(id, newSub)
-	if !updated {
-		http.Error(w, "Subscription not found", http.StatusNotFound)
+	err = db.Update(r.Context(), id, updatedSub)
+	if err != nil {
+		if err == database.ErrNotFound {
+			http.Error(w, "Subscription not found", http.StatusNotFound)
+		} else {
+			http.Error(w, "Internal server error", http.StatusInternalServerError)
+		}
 		return
 	}
 
-	newSub, _ = db.Get(id)
+	updatedSub, err = db.Get(r.Context(), id)
+	if err != nil {
+		http.Error(w, "Internal server error", http.StatusInternalServerError)
+		return
+	}
 	w.Header().Set("Content-Type", "application/json")
-	json.NewEncoder(w).Encode(newSub)
+	json.NewEncoder(w).Encode(updatedSub)
+}
+
+func delSubscription(w http.ResponseWriter, r *http.Request) {
+	vars := mux.Vars(r)
+	id, err := uuid.Parse(vars["id"])
+	if err != nil {
+		http.Error(w, "Invalid ID format", http.StatusBadRequest)
+		return
+	}
+
+	err = db.Delete(r.Context(), id)
+	if err != nil {
+		if err == database.ErrNotFound {
+			http.Error(w, "Subscription not found", http.StatusNotFound)
+		} else {
+			http.Error(w, "Internal server error", http.StatusInternalServerError)
+		}
+		return
+	}
+
+	w.WriteHeader(http.StatusNoContent)
 }
 
 func getSummary(w http.ResponseWriter, r *http.Request) {
@@ -212,23 +237,23 @@ func getSummary(w http.ResponseWriter, r *http.Request) {
 		serviceName = &val
 	}
 
-	startDate := query.Get("start_date")
-	endDate := query.Get("end_date")
+	startMonthYear := query.Get("start_date")
+	endMonthYear := query.Get("end_date")
 
-	if startDate == "" || endDate == "" {
+	if startMonthYear == "" || endMonthYear == "" {
 		http.Error(w, "dates are required", http.StatusBadRequest)
 		return
 	}
 
-	totalPrice, err := db.GetSummary(userID, serviceName, startDate, endDate)
+	totalPrice, err := db.GetSummary(r.Context(), userID, serviceName, startMonthYear, endMonthYear)
 	if err != nil {
 		http.Error(w, err.Error(), http.StatusBadRequest)
 		return
 	}
 
 	filters := map[string]interface{}{
-		"start_date": startDate,
-		"end_date":   endDate,
+		"start_date": startMonthYear,
+		"end_date":   endMonthYear,
 	}
 	if userID != nil {
 		filters["user_id"] = *userID
